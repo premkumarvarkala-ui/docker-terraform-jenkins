@@ -75,7 +75,7 @@ pipeline {
                     withCredentials([
 
                         [$class: 'AmazonWebServicesCredentialsBinding',
-                         credentialsId: 'aws-credentials'],
+                         credentialsId: 'aws-credentaials'],
 
                         sshUserPrivateKey(
                             credentialsId: 'ec2-ssh-key',
