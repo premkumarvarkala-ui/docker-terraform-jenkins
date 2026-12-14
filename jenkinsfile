@@ -40,7 +40,7 @@ pipeline {
         stage('Git Checkout') {
             steps {
                 git branch: 'main',
-                    url: ''
+                    url: 'https://github.com/premkumarvarkala-ui/docker-terraform-jenkins.git'
             }
         }
 

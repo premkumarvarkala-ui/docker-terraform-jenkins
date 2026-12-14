@@ -5,16 +5,16 @@ data "aws_instance" "existing" {
   instance_id = var.instance_id
 }
 
-# Fetch existing VPC
-
-data "aws_vpc" "existing" {
-  id = data.aws_instance.existing.vpc_id
-}
-
-# Fetch existing subnet
+# Fetch existing subnet using instance subnet ID
 
 data "aws_subnet" "existing" {
   id = data.aws_instance.existing.subnet_id
+}
+
+# Fetch VPC using subnet VPC ID
+
+data "aws_vpc" "existing" {
+  id = data.aws_subnet.existing.vpc_id
 }
 
 # Fetch existing security groups

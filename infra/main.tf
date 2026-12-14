@@ -9,13 +9,13 @@ resource "terraform_data" "docker_install" {
   connection {
     type        = "ssh"
     user        = var.ssh_user
-    host        = data.aws_instance.existing.private_ip
+    host        = data.aws_instance.existing.public_ip
     private_key = file(var.ssh_private_key_path)
     timeout     = "5m"
   }
 
   provisioner "file" {
-    source = "${path.module}/../scripts/install-docker.sh"
+    source      = "${path.module}/../scripts/install-docker.sh"
     destination = "/tmp/install-docker.sh"
   }
 
