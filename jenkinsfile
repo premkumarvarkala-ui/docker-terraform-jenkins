@@ -1,0 +1,163 @@
+
+pipeline {
+
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    parameters {
+
+        string(
+            name: 'INSTANCE_ID',
+            defaultValue: '',
+            description: 'Existing EC2 Instance ID'
+        )
+
+        choice(
+            name: 'AWS_REGION',
+            choices: ['us-east-1', 'ap-south-1'],
+            description: 'AWS Region'
+        )
+
+        choice(
+            name: 'TF_ACTION',
+            choices: ['PLAN', 'APPLY'],
+            description: 'Terraform execution mode'
+        )
+    }
+
+    stages {
+
+        stage('Clean Workspace') {
+            steps {
+                cleanWs()
+            }
+        }
+
+        stage('Git Checkout') {
+            steps {
+                git branch: 'main',
+                    url: ''
+            }
+        }
+
+        stage('Check Tools') {
+            steps {
+                sh '''
+                    echo "Checking Terraform"
+
+                    terraform version
+
+                    echo "Checking AWS CLI"
+
+                    aws --version
+
+                    echo "Checking repository"
+
+                    ls -la
+                '''
+            }
+        }
+
+        stage('Terraform Automation') {
+
+            steps {
+
+                script {
+
+                    if (!params.INSTANCE_ID?.trim()) {
+                        error("Please provide an EC2 Instance ID")
+                    }
+
+                    withCredentials([
+
+                        [$class: 'AmazonWebServicesCredentialsBinding',
+                         credentialsId: 'aws-credentials'],
+
+                        sshUserPrivateKey(
+                            credentialsId: 'ec2-ssh-key',
+                            keyFileVariable: 'SSH_KEY',
+                            usernameVariable: 'SSH_USER'
+                        )
+
+                    ]) {
+
+                        withEnv([
+
+                            "TF_VAR_instance_id=${params.INSTANCE_ID}",
+
+                            "TF_VAR_aws_region=${params.AWS_REGION}",
+
+                            "TF_VAR_ssh_user=${env.SSH_USER}",
+
+                            "TF_VAR_ssh_private_key_path=${env.SSH_KEY}"
+
+                        ]) {
+
+                            sh '''
+                                set -e
+
+                                cd terraform
+
+                                echo "========== TERRAFORM INIT =========="
+
+                                terraform init -input=false
+
+                                echo "========== TERRAFORM FORMAT =========="
+
+                                terraform fmt -recursive
+
+                                echo "========== TERRAFORM VALIDATE =========="
+
+                                terraform validate
+
+                                echo "========== TERRAFORM PLAN =========="
+
+                                terraform plan \
+                                  -input=false \
+                                  -out=tfplan
+
+                                if [ "$TF_ACTION" = "APPLY" ]; then
+
+                                    echo "========== TERRAFORM APPLY =========="
+
+                                    terraform apply \
+                                      -input=false \
+                                      -auto-approve \
+                                      tfplan
+
+                                else
+
+                                    echo "PLAN COMPLETED"
+                                    echo "No installation executed."
+
+                                fi
+
+                                echo "========== TERRAFORM OUTPUT =========="
+
+                                terraform output
+                            '''
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Docker automation pipeline completed successfully.'
+        }
+
+        failure {
+            echo 'Docker automation pipeline failed. Check console output.'
+        }
+
+        always {
+            echo 'Jenkins pipeline execution finished.'
+        }
+    }
+}
