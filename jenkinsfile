@@ -142,8 +142,9 @@ pipeline {
                                     echo "========== TERRAFORM PLAN =========="
 
                                     terraform plan \
-                                      -input=false \
-                                      -out=tfplan
+                                        -input=false \
+                                        -replace=terraform_data.docker_install \
+                                        -out=tfplan
 
                                     if [ "$TF_ACTION" = "APPLY" ]; then
 
