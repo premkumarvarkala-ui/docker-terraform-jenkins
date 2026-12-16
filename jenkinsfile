@@ -48,47 +48,57 @@ pipeline {
             steps {
                 sh '''
                     set -e
-
-                    echo "Checking Terraform"
                     terraform version
-
-                    echo "Checking AWS CLI"
                     aws --version
-
-                    echo "Checking repository"
                     ls -la
                 '''
             }
         }
+
         stage('Verify Docker Script') {
             steps {
                 sh '''
                     set -e
-
-                    echo "Checking Docker installation script"
-
-                    if [ ! -f scripts/installdocker.sh ]; then
-                        echo "ERROR: Docker installation script not found!"
-                        exit 1
-                    fi
-
+                    test -f scripts/installdocker.sh
+                    echo "Docker installation script found"
                     ls -lh scripts/installdocker.sh
-
-                    echo "Script checksum:"
-                    sha256sum scripts/installdocker.sh
-
-                    echo "Terraform files:"
-                    ls -lh infra/*.tf
                 '''
             }
         }
 
-        stage('Terraform Automation') {
-
+        stage('Terraform Init') {
             steps {
+                dir('infra') {
+                    sh '''
+                        terraform init -input=false
+                    '''
+                }
+            }
+        }
 
+        stage('Terraform Format') {
+            steps {
+                dir('infra') {
+                    sh '''
+                        terraform fmt -recursive
+                    '''
+                }
+            }
+        }
+
+        stage('Terraform Validate') {
+            steps {
+                dir('infra') {
+                    sh '''
+                        terraform validate
+                    '''
+                }
+            }
+        }
+
+        stage('Terraform Plan') {
+            steps {
                 script {
-
                     if (!params.INSTANCE_ID?.trim()) {
                         error("Please provide an EC2 Instance ID")
                     }
@@ -107,66 +117,68 @@ pipeline {
                     ]) {
 
                         withEnv([
-
                             "TF_VAR_instance_id=${params.INSTANCE_ID}",
-
                             "TF_VAR_aws_region=${params.AWS_REGION}",
-
                             "TF_VAR_ssh_user=${env.SSH_USER}",
-
                             "TF_VAR_ssh_private_key_path=${env.SSH_KEY}",
-
                             "AWS_DEFAULT_REGION=${params.AWS_REGION}",
-
                             "TF_IN_AUTOMATION=true"
-
                         ]) {
 
                             dir('infra') {
-
                                 sh '''
-                                    set -e
-
-                                    echo "========== TERRAFORM INIT =========="
-
-                                    terraform init -input=false
-
-                                    echo "========== TERRAFORM FORMAT =========="
-
-                                    terraform fmt -recursive
-
-                                    echo "========== TERRAFORM VALIDATE =========="
-
-                                    terraform validate
-
-                                    echo "========== TERRAFORM PLAN =========="
-
                                     terraform plan \
-                                        -input=false \
-                                        -replace=terraform_data.docker_install \
-                                        -out=tfplan
+                                      -input=false \
+                                      -replace=terraform_data.docker_install \
+                                      -out=tfplan
+                                '''
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
-                                    if [ "$TF_ACTION" = "APPLY" ]; then
+        stage('Terraform Apply') {
+            when {
+                expression {
+                    params.TF_ACTION == 'APPLY'
+                }
+            }
 
-                                        echo "========== TERRAFORM APPLY =========="
+            steps {
+                script {
 
-                                        terraform apply \
-                                          -input=false \
-                                          -auto-approve \
-                                          tfplan
+                    withCredentials([
 
-                                        echo "========== TERRAFORM OUTPUT =========="
+                        [$class: 'AmazonWebServicesCredentialsBinding',
+                         credentialsId: 'aws-credentaials'],
 
-                                        terraform output
+                        sshUserPrivateKey(
+                            credentialsId: 'ec2-ssh-key',
+                            keyFileVariable: 'SSH_KEY',
+                            usernameVariable: 'SSH_USER'
+                        )
 
-                                    else
+                    ]) {
 
-                                        echo "===================================="
-                                        echo "PLAN COMPLETED SUCCESSFULLY"
-                                        echo "No changes have been applied."
-                                        echo "===================================="
+                        withEnv([
+                            "TF_VAR_instance_id=${params.INSTANCE_ID}",
+                            "TF_VAR_aws_region=${params.AWS_REGION}",
+                            "TF_VAR_ssh_user=${env.SSH_USER}",
+                            "TF_VAR_ssh_private_key_path=${env.SSH_KEY}",
+                            "AWS_DEFAULT_REGION=${params.AWS_REGION}",
+                            "TF_IN_AUTOMATION=true"
+                        ]) {
 
-                                    fi
+                            dir('infra') {
+                                sh '''
+                                    terraform apply \
+                                      -input=false \
+                                      -auto-approve \
+                                      tfplan
+
+                                    terraform output
                                 '''
                             }
                         }
@@ -179,11 +191,11 @@ pipeline {
     post {
 
         success {
-            echo 'Docker automation pipeline completed successfully.'
+            echo 'Terraform pipeline completed successfully.'
         }
 
         failure {
-            echo 'Docker automation pipeline failed. Check console output.'
+            echo 'Terraform pipeline failed. Check console output.'
         }
 
         always {
