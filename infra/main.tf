@@ -1,4 +1,3 @@
-
 resource "terraform_data" "docker_install" {
 
   triggers_replace = [
