@@ -67,126 +67,138 @@ pipeline {
         }
 
         stage('Terraform Init') {
-            steps {
+    steps {
+        withCredentials([
+            [$class: 'AmazonWebServicesCredentialsBinding',
+             credentialsId: 'aws-credentaials']
+        ]) {
+            withEnv([
+                "AWS_DEFAULT_REGION=${params.AWS_REGION}",
+                "TF_IN_AUTOMATION=true"
+            ]) {
                 dir('infra') {
                     sh '''
+                        set -e
+                        echo "========== TERRAFORM INIT =========="
                         terraform init -input=false
                     '''
                 }
             }
         }
+    }
+}
 
-        stage('Terraform Format') {
-            steps {
-                dir('infra') {
-                    sh '''
-                        terraform fmt -recursive
-                    '''
-                }
-            }
+stage('Terraform Format') {
+    steps {
+        dir('infra') {
+            sh '''
+                set -e
+                echo "========== TERRAFORM FORMAT =========="
+                terraform fmt -recursive
+            '''
         }
+    }
+}
 
-        stage('Terraform Validate') {
-            steps {
-                dir('infra') {
-                    sh '''
-                        terraform validate
-                    '''
-                }
-            }
+stage('Terraform Validate') {
+    steps {
+        dir('infra') {
+            sh '''
+                set -e
+                echo "========== TERRAFORM VALIDATE =========="
+                terraform validate
+            '''
         }
+    }
+}
 
-        stage('Terraform Plan') {
-            steps {
-                script {
-                    if (!params.INSTANCE_ID?.trim()) {
-                        error("Please provide an EC2 Instance ID")
-                    }
-
-                    withCredentials([
-
-                        [$class: 'AmazonWebServicesCredentialsBinding',
-                         credentialsId: 'aws-credentaials'],
-
-                        sshUserPrivateKey(
-                            credentialsId: 'ec2-ssh-key',
-                            keyFileVariable: 'SSH_KEY',
-                            usernameVariable: 'SSH_USER'
-                        )
-
-                    ]) {
-
-                        withEnv([
-                            "TF_VAR_instance_id=${params.INSTANCE_ID}",
-                            "TF_VAR_aws_region=${params.AWS_REGION}",
-                            "TF_VAR_ssh_user=${env.SSH_USER}",
-                            "TF_VAR_ssh_private_key_path=${env.SSH_KEY}",
-                            "AWS_DEFAULT_REGION=${params.AWS_REGION}",
-                            "TF_IN_AUTOMATION=true"
-                        ]) {
-
-                            dir('infra') {
-                                sh '''
-                                    terraform plan \
-                                      -input=false \
-                                      -replace=terraform_data.docker_install \
-                                      -out=tfplan
-                                '''
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        stage('Terraform Apply') {
-            when {
-                expression {
-                    params.TF_ACTION == 'APPLY'
-                }
+stage('Terraform Plan') {
+    steps {
+        script {
+            if (!params.INSTANCE_ID?.trim()) {
+                error("Please provide an EC2 Instance ID")
             }
 
-            steps {
-                script {
+            withCredentials([
+                [$class: 'AmazonWebServicesCredentialsBinding',
+                 credentialsId: 'aws-credentaials'],
 
-                    withCredentials([
+                sshUserPrivateKey(
+                    credentialsId: 'ec2-ssh-key',
+                    keyFileVariable: 'SSH_KEY',
+                    usernameVariable: 'SSH_USER'
+                )
+            ]) {
+                withEnv([
+                    "TF_VAR_instance_id=${params.INSTANCE_ID}",
+                    "TF_VAR_aws_region=${params.AWS_REGION}",
+                    "AWS_DEFAULT_REGION=${params.AWS_REGION}",
+                    "TF_IN_AUTOMATION=true"
+                ]) {
+                    dir('infra') {
+                        sh '''
+                            set -e
 
-                        [$class: 'AmazonWebServicesCredentialsBinding',
-                         credentialsId: 'aws-credentaials'],
+                            export TF_VAR_ssh_user="$SSH_USER"
+                            export TF_VAR_ssh_private_key_path="$SSH_KEY"
 
-                        sshUserPrivateKey(
-                            credentialsId: 'ec2-ssh-key',
-                            keyFileVariable: 'SSH_KEY',
-                            usernameVariable: 'SSH_USER'
-                        )
+                            echo "========== TERRAFORM PLAN =========="
 
-                    ]) {
+                            terraform plan \
+                              -input=false \
+                              -replace=terraform_data.docker_install \
+                              -out=tfplan
 
-                        withEnv([
-                            "TF_VAR_instance_id=${params.INSTANCE_ID}",
-                            "TF_VAR_aws_region=${params.AWS_REGION}",
-                            "TF_VAR_ssh_user=${env.SSH_USER}",
-                            "TF_VAR_ssh_private_key_path=${env.SSH_KEY}",
-                            "AWS_DEFAULT_REGION=${params.AWS_REGION}",
-                            "TF_IN_AUTOMATION=true"
-                        ]) {
-
-                            dir('infra') {
-                                sh '''
-                                    terraform apply \
-                                      -input=false \
-                                      -auto-approve \
-                                      tfplan
-
-                                    terraform output
-                                '''
-                            }
-                        }
+                            echo "Terraform plan completed."
+                        '''
                     }
                 }
             }
         }
     }
+}
+
+stage('Terraform Apply') {
+    when {
+        expression {
+            params.TF_ACTION == 'APPLY'
+        }
+    }
+
+    steps {
+        withCredentials([
+            [$class: 'AmazonWebServicesCredentialsBinding',
+             credentialsId: 'aws-credentaials']
+        ]) {
+            withEnv([
+                "AWS_DEFAULT_REGION=${params.AWS_REGION}",
+                "TF_IN_AUTOMATION=true"
+            ]) {
+                dir('infra') {
+                    sh '''
+                        set -e
+
+                        echo "========== TERRAFORM APPLY =========="
+
+                        if [ ! -f tfplan ]; then
+                            echo "ERROR: Terraform plan file not found."
+                            exit 1
+                        fi
+
+                        terraform apply \
+                          -input=false \
+                          -auto-approve \
+                          tfplan
+
+                        echo "========== TERRAFORM OUTPUT =========="
+
+                        terraform output
+                    '''
+                }
+            }
+        }
+    }
+}
 
     post {
 
