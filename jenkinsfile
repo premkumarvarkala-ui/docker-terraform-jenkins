@@ -8,14 +8,7 @@ pipeline {
         disableConcurrentBuilds()
     }
 
-    parameters {
 
-        choice(
-            name: 'TF_ACTION',
-            choices: ['PLAN', 'APPLY'],
-            description: 'Terraform execution mode'
-        )
-    }
 
     stages {
 
