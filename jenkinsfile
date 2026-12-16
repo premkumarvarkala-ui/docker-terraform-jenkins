@@ -1,14 +1,33 @@
 //update jenkinsfiles to install docker
 pipeline {
 
-    agent any
+    agent any 
 
     options {
         timestamps()
         disableConcurrentBuilds()
     }
 
+        parameters {
 
+        string(
+            name: 'INSTANCE_ID',
+            defaultValue: '',
+            description: 'Existing EC2 Instance ID'
+        )
+
+        choice(
+            name: 'AWS_REGION',
+            choices: ['us-east-1', 'ap-south-1'],
+            description: 'AWS Region'
+        )
+
+        choice(
+            name: 'TF_ACTION',
+            choices: ['PLAN', 'APPLY'],
+            description: 'Terraform execution mode'
+        )
+    }
 
     stages {
 
