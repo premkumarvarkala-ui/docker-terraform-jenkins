@@ -100,7 +100,7 @@ pipeline {
 
                         ]) {
 
-                            dir('terraform') {
+                            dir('infra') {
 
                                 sh '''
                                     set -e
