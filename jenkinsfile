@@ -60,6 +60,28 @@ pipeline {
                 '''
             }
         }
+        stage('Verify Docker Script') {
+            steps {
+                sh '''
+                    set -e
+
+                    echo "Checking Docker installation script"
+
+                    if [ ! -f scripts/installdocker.sh ]; then
+                        echo "ERROR: Docker installation script not found!"
+                        exit 1
+                    fi
+
+                    ls -lh scripts/installdocker.sh
+
+                    echo "Script checksum:"
+                    sha256sum scripts/installdocker.sh
+
+                    echo "Terraform files:"
+                    ls -lh infra/*.tf
+                '''
+            }
+        }
 
         stage('Terraform Automation') {
 

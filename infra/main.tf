@@ -21,8 +21,12 @@ resource "terraform_data" "docker_install" {
 
   provisioner "remote-exec" {
     inline = [
+      "echo 'Checking Docker installation script'",
+      "ls -lh /tmp/installdocker.sh",
+      "test -f /tmp/installdocker.sh",
       "chmod +x /tmp/installdocker.sh",
-      "sudo bash /tmp/installdocker.sh"
+      "sudo bash /tmp/installdocker.sh",
+      "echo 'Docker installation script execution completed'"
     ]
   }
 }
