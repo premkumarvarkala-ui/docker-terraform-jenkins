@@ -8,7 +8,7 @@ variable "aws_region" {
 variable "instance_id" {
   description = "Existing EC2 instance ID"
   type        = string
-  default     = "i-0c1bbac1babb1097b"
+  
 }
 
 variable "ssh_user" {
