@@ -3,7 +3,7 @@ resource "terraform_data" "docker_install" {
 
   triggers_replace = [
     data.aws_instance.existing.id,
-    filesha256("${path.module}/../scripts/install-docker.sh")
+    filesha256("${path.module}/../scripts/installdocker.sh")
   ]
 
   connection {
@@ -15,14 +15,14 @@ resource "terraform_data" "docker_install" {
   }
 
   provisioner "file" {
-    source      = "${path.module}/../scripts/install-docker.sh"
+    source      = "${path.module}/../scripts/installdocker.sh"
     destination = "/tmp/install-docker.sh"
   }
 
   provisioner "remote-exec" {
     inline = [
-      "chmod +x /tmp/install-docker.sh",
-      "sudo /tmp/install-docker.sh"
+      "chmod +x /tmp/installdocker.sh",
+      "sudo /tmp/installdocker.sh"
     ]
   }
 }
