@@ -1,14 +1,14 @@
-//update jenkinsfiles to install docker
+
 pipeline {
 
-    agent any 
+    agent any
 
     options {
         timestamps()
         disableConcurrentBuilds()
     }
 
-        parameters {
+    parameters {
 
         string(
             name: 'INSTANCE_ID',
@@ -47,16 +47,15 @@ pipeline {
         stage('Check Tools') {
             steps {
                 sh '''
-                    echo "Checking Terraform"
+                    set -e
 
+                    echo "Checking Terraform"
                     terraform version
 
                     echo "Checking AWS CLI"
-
                     aws --version
 
                     echo "Checking repository"
-
                     ls -la
                 '''
             }
@@ -93,53 +92,60 @@ pipeline {
 
                             "TF_VAR_ssh_user=${env.SSH_USER}",
 
-                            "TF_VAR_ssh_private_key_path=${env.SSH_KEY}"
+                            "TF_VAR_ssh_private_key_path=${env.SSH_KEY}",
+
+                            "AWS_DEFAULT_REGION=${params.AWS_REGION}",
+
+                            "TF_IN_AUTOMATION=true"
 
                         ]) {
 
-                            sh '''
-                                set -e
+                            dir('terraform') {
 
-                                cd terraform
+                                sh '''
+                                    set -e
 
-                                echo "========== TERRAFORM INIT =========="
+                                    echo "========== TERRAFORM INIT =========="
 
-                                terraform init -input=false
+                                    terraform init -input=false
 
-                                echo "========== TERRAFORM FORMAT =========="
+                                    echo "========== TERRAFORM FORMAT =========="
 
-                                terraform fmt -recursive
+                                    terraform fmt -recursive
 
-                                echo "========== TERRAFORM VALIDATE =========="
+                                    echo "========== TERRAFORM VALIDATE =========="
 
-                                terraform validate
+                                    terraform validate
 
-                                echo "========== TERRAFORM PLAN =========="
+                                    echo "========== TERRAFORM PLAN =========="
 
-                                terraform plan \
-                                  -input=false \
-                                  -out=tfplan
-
-                                if [ "$TF_ACTION" = "APPLY" ]; then
-
-                                    echo "========== TERRAFORM APPLY =========="
-
-                                    terraform apply \
+                                    terraform plan \
                                       -input=false \
-                                      -auto-approve \
-                                      tfplan
+                                      -out=tfplan
 
-                                else
+                                    if [ "$TF_ACTION" = "APPLY" ]; then
 
-                                    echo "PLAN COMPLETED"
-                                    echo "No installation executed."
+                                        echo "========== TERRAFORM APPLY =========="
 
-                                fi
+                                        terraform apply \
+                                          -input=false \
+                                          -auto-approve \
+                                          tfplan
 
-                                echo "========== TERRAFORM OUTPUT =========="
+                                        echo "========== TERRAFORM OUTPUT =========="
 
-                                terraform output
-                            '''
+                                        terraform output
+
+                                    else
+
+                                        echo "===================================="
+                                        echo "PLAN COMPLETED SUCCESSFULLY"
+                                        echo "No changes have been applied."
+                                        echo "===================================="
+
+                                    fi
+                                '''
+                            }
                         }
                     }
                 }
@@ -148,6 +154,7 @@ pipeline {
     }
 
     post {
+
         success {
             echo 'Docker automation pipeline completed successfully.'
         }
