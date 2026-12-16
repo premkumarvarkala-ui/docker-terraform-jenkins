@@ -16,13 +16,13 @@ resource "terraform_data" "docker_install" {
 
   provisioner "file" {
     source      = "${path.module}/../scripts/installdocker.sh"
-    destination = "/tmp/install-docker.sh"
+    destination = "/tmp/installdocker.sh"
   }
 
   provisioner "remote-exec" {
     inline = [
       "chmod +x /tmp/installdocker.sh",
-      "sudo /tmp/installdocker.sh"
+      "sudo bash /tmp/installdocker.sh"
     ]
   }
 }
